@@ -1,0 +1,17 @@
+{
+  "name": "매매 계산기와 기록장",
+  "short_name": "매매기록장",
+  "description": "목표 매수·매도가 계산, 계획과 체결 기록, 예수금 상태 기록",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#0b5d63",
+  "lang": "ko",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

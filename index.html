@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5d63">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="매매기록장">
+<title>매매 기록장</title>
+<meta name="description" content="휴대폰에서 쓰는 주식·ETF 매매 계산기와 매매 기록장입니다. 현재가와 할인율로 목표 매수가를, 매수가와 목표 수익률로 매도가를 양방향으로 계산하고, 계획을 저장한 뒤 실제 체결가와 수량을 기록합니다. 기록은 기간별 CSV로 내려받아 구글 스프레드시트에서 분석할 수 있습니다. Trade calculator, position journal, buy and sell planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eef0);--mut:light-dark(#5f6670,#93a1a6);
+--rule:light-dark(#e2e5e8,#24313a);--panel:light-dark(#f4f7f7,#131d20);--teal:light-dark(#0b5d63,#4fb3b9);
+--tealbg:light-dark(#0b5d63,#0f4a4f);--onteal:#ffffff;--up:light-dark(#c8102e,#ff6b7d);--dn:light-dark(#1f5fbf,#6ea0ff);
+--sheet:light-dark(#ffffff,#121b1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:"Noto Serif KR","Libre Caslon Text",serif;font-weight:600;margin:0;line-height:1.1}
+h1{font-size:clamp(26px,6vw,36px)}h2{font-size:22px}
+.num{font-variant-numeric:tabular-nums;font-family:Inter,"Noto Sans KR",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 120px calc(16px + env(safe-area-inset-left))}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:8px 0 14px;border-bottom:1px solid var(--rule);margin-bottom:16px}
+#sync{font-size:13px;color:var(--mut);text-align:right}
+.grid{display:grid;gap:24px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}#calcCol{position:sticky;top:12px}}
+.tabs.t3{grid-template-columns:1fr 1fr 1fr}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border-radius:12px;padding:4px;margin-bottom:14px}
+.tabs button{border:0;background:none;font:600 16px Inter,"Noto Sans KR";color:var(--mut);height:44px;border-radius:9px}
+.tabs button[aria-selected=true]{background:var(--tealbg);color:var(--onteal)}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.f{margin-bottom:12px}
+input,select,textarea{width:100%;font:16px Inter,"Noto Sans KR";color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:10px;height:48px;padding:0 12px}
+textarea{height:72px;padding:10px 12px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);align-items:end;gap:6px}
+.pair .sw{text-align:center;color:var(--mut);padding-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
+.chips button{border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:20px;height:36px;padding:0 12px;font:500 14px Inter}
+.result{background:var(--tealbg);color:var(--onteal);border-radius:14px;padding:16px 18px;margin:4px 0 14px}
+.result{display:block;width:100%;text-align:left;border:0;font:inherit;cursor:pointer}
+.result:active{transform:scale(.99)}
+.tapme{display:block;font-style:normal;font-weight:600;font-size:14px;margin-top:8px;opacity:.95}
+.ask{background:var(--panel);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-variant-numeric:tabular-nums}
+.idea{font-size:13px;color:var(--ink);margin-top:4px;opacity:.8;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.result small{display:block;font-size:13px;opacity:.85}
+.sub{font:600 15px Inter,"Noto Sans KR";color:var(--mut);margin:18px 0 8px;padding-top:12px;border-top:1px solid var(--rule)}
+.result .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tag{font-size:12px;font-weight:600;color:var(--teal);margin-left:6px}
+.result b{display:block;font:700 clamp(28px,8vw,40px)/1.1 "Libre Caslon Text",serif;font-variant-numeric:tabular-nums;margin:2px 0}
+.result span{font-size:14px;opacity:.9}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;border:0;border-radius:12px;height:50px;font:600 16px Inter,"Noto Sans KR";padding:0 14px;width:100%;cursor:pointer}
+.pri{background:var(--tealbg);color:var(--onteal)}
+.sec{background:var(--panel);color:var(--ink);border:1px solid var(--rule)}
+.dang{background:none;color:var(--up);border:1px solid var(--up)}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.cashcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;width:100%;text-align:left;border:1px solid var(--teal);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px 14px;margin:0 0 12px;font:inherit;cursor:pointer}
+.cashcard small{display:block;font-size:13px;color:var(--mut)}.cashcard b{display:block;font:600 20px Inter,"Noto Sans KR";font-variant-numeric:tabular-nums}.cashcard span{display:block;font-size:12px;color:var(--mut)}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px 8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--rule)}
+.hrow label{margin:0;font-size:12px}.hrow input{padding:0 8px;margin-top:2px}
+.hrow .hDel{border:0;background:var(--panel);color:var(--ink);height:48px;border-radius:10px;font-size:20px}
+.hrow .hPl{grid-column:1/-1;font-size:13px;font-variant-numeric:tabular-nums}
+.hrow .hLink{grid-column:1/-1;font-size:13px;color:var(--teal)}
+.addh{border:1px dashed var(--rule);background:none;color:var(--teal);border-radius:10px;height:44px;width:100%;font:600 15px Inter,"Noto Sans KR";margin-bottom:12px}
+.clist{list-style:none;margin:8px 0 0;padding:0;max-height:40vh;overflow-y:auto;border-top:1px solid var(--rule)}
+.clist li{border-bottom:1px solid var(--rule);padding:10px 0;font-size:14px;font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.clist .rm{flex:none;border:0;background:none;color:var(--up);font:500 14px Inter,"Noto Sans KR";min-height:36px}
+.stats div{background:var(--panel);border-radius:12px;padding:10px 12px}
+.stats small{display:block;font-size:13px;color:var(--mut)}
+.stats b{font:600 20px Inter,"Noto Sans KR";font-variant-numeric:tabular-nums}
+.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.filters button{flex:none;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:20px;height:38px;padding:0 14px;font:500 14px Inter,"Noto Sans KR"}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#list{list-style:none;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain;border-bottom:1px solid var(--rule)}
+#list li:last-child{border-bottom:0}
+.tools{margin-top:16px}
+#list li{border-bottom:1px solid var(--rule)}
+#list button.card{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:14px 4px;font:inherit;cursor:pointer}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.tk{font-weight:700;font-size:18px}.tk.empty{color:var(--mut);font-weight:500;font-style:italic;font-size:16px}
+.nm{color:var(--mut);font-size:13px;margin-left:6px}
+.badge{flex:none;font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;background:var(--panel);color:var(--mut)}
+.badge.held{background:var(--tealbg);color:var(--onteal)}.badge.done{background:var(--ink);color:var(--bg)}
+.ln{font-size:14px;margin-top:4px;font-variant-numeric:tabular-nums}
+.ln i{font-style:normal;color:var(--mut)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.dt{font-size:12px;color:var(--mut);margin-top:4px}
+.empty-state{color:var(--mut);padding:24px 4px;font-size:15px}
+section.exp{margin-top:28px;border-top:1px solid var(--rule);padding-top:18px}
+details{margin-top:20px;font-size:14px;color:var(--mut)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+/* sheet */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;z-index:20}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto;background:var(--sheet);border-radius:18px 18px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));z-index:21;transform:translateY(105%);transition:transform .2s;max-width:640px;margin:0 auto;box-shadow:0 -6px 30px rgba(0,0,0,.18)}
+#sheet.open{transform:none}#scrim.open{display:block}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--rule);margin:4px auto 10px}
+.sh-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.x{border:0;background:var(--panel);color:var(--ink);width:44px;height:44px;border-radius:22px;font-size:20px}
+.menu{display:grid;gap:8px}
+.menu .btn{justify-content:flex-start}
+.calcline{font-size:14px;margin:-4px 0 12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:15px;display:none;gap:12px;align-items:center;z-index:30;max-width:92vw}
+#toast button{background:none;border:0;color:var(--bg);font:700 15px Inter,"Noto Sans KR";text-decoration:underline;min-height:36px}
+@media(prefers-reduced-motion:reduce){#sheet{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>매매 계산기</h1><div style="color:var(--mut);font-size:14px;margin-top:4px">계산하고, 계획을 저장하고, 체결을 기록해요</div></div>
+  <div id="sync">불러오는 중</div>
+</header>
+
+<div class="grid">
+<div id="calcCol">
+  <div class="tabs t3" role="tablist" aria-label="화면 고르기">
+    <button id="mState" role="tab" aria-selected="false">상태기록</button>
+    <button id="mNew" role="tab" aria-selected="true">신규매수</button>
+    <button id="mOwn" role="tab" aria-selected="false">보유매도</button>
+  </div>
+  <div id="paneState" hidden></div>
+  <div id="planWrap">
+  <div class="row2 f">
+    <div><label for="cTk">티커 (나중에 적어도 돼요)</label><input id="cTk" list="tkList" autocapitalize="characters" autocomplete="off" placeholder="SOXL"></div>
+    <div><label for="cQty" id="lQty">수량 (주)</label><input id="cQty" inputmode="decimal" placeholder="10"></div>
+  </div>
+  <datalist id="tkList"></datalist>
+
+  <h3 class="sub">매수</h3>
+  <div id="paneNew">
+    <div class="f"><label for="cRef">현재 주가</label><input id="cRef" inputmode="decimal" placeholder="예: 24.50"></div>
+    <div class="pair f">
+      <div><label for="cDisc">할인율 %</label><input id="cDisc" inputmode="decimal" placeholder="5"></div>
+      <div class="sw">⇄</div>
+      <div><label for="cBuy">목표 매수가</label><input id="cBuy" inputmode="decimal" placeholder="23.28"></div>
+    </div>
+    <div class="chips" data-for="cDisc"><button>3</button><button>5</button><button>7</button><button>10</button><button>15</button></div>
+  </div>
+  <div id="paneOwn" hidden>
+    <div class="row2 f">
+      <div><label for="cAvg">평균 매수가</label><input id="cAvg" inputmode="decimal" placeholder="예: 31.40"></div>
+      <div><label for="cNow">현재가 (선택)</label><input id="cNow" inputmode="decimal" placeholder="28.10"></div>
+    </div>
+  </div>
+
+  <h3 class="sub">매도</h3>
+  <div class="pair f">
+    <div><label for="cRet">목표 수익률 %</label><input id="cRet" inputmode="decimal" placeholder="8"></div>
+    <div class="sw">⇄</div>
+    <div><label for="cSell">목표 매도가</label><input id="cSell" inputmode="decimal" placeholder="25.14"></div>
+  </div>
+  <div class="chips" data-for="cRet"><button>3</button><button>5</button><button>8</button><button>10</button><button>15</button><button>-3</button><button>-5</button><button>-10</button></div>
+
+  <button class="result" id="resBox" type="button" aria-label="이 계획 저장하기">
+    <div class="two"><div><small id="rBuyLab">매수</small><b id="rBuy">–</b></div><div><small id="rSellLab">매도</small><b id="rSell">–</b></div></div>
+    <span id="rNote">가격을 넣으면 바로 계산돼요</span>
+    <em class="tapme">눌러서 계획 저장 ›</em>
+  </button>
+  <p class="hint">급할 때는 단가만 넣고 청록색 칸을 눌러 저장한 뒤, MTS에서 주문하고 목록에서 ‘매수 완료’를 누르면 돼요. 종목과 아이디어는 나중에 적어도 돼요.</p>
+  </div>
+</div>
+
+<div>
+  <h2>기록</h2>
+  <div class="stats">
+    <div><small>매수 전</small><b id="sPlan">0</b></div>
+    <div><small>보유 중</small><b id="sHeld">0</b></div>
+    <div><small>실현 손익</small><b id="sPnl">0</b></div>
+  </div>
+  <button class="cashcard" id="cashCard" type="button">
+    <div><small>예수금 (달러)</small><b id="cashNow">기록 없음</b><span id="cashSub">눌러서 예수금 기록</span></div>
+    <div><small>총자산</small><b id="cashTot">–</b><span id="cashDiff"></span></div>
+  </button>
+  <div class="filters" id="filters">
+    <button data-f="all" aria-pressed="true">전체</button>
+    <button data-f="plan" aria-pressed="false">매수 전</button>
+    <button data-f="held" aria-pressed="false">보유 중</button>
+    <button data-f="done" aria-pressed="false">매도 완료</button>
+  </div>
+  <ul id="list"></ul>
+
+  <p class="hint" id="more" hidden></p>
+  <div class="row2 tools">
+    <button class="btn sec" id="openExp">내려받기</button>
+    <button class="btn sec" id="openSet">설정</button>
+  </div>
+</div>
+</div>
+</div>
+
+<div id="scrim"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"></div>
+<div id="toast"><span id="toastMsg"></span><button id="toastUndo" hidden>되돌리기</button></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const SEED={SOXL:"Direxion Daily Semiconductor Bull 3X",SOXS:"Direxion Daily Semiconductor Bear 3X",TQQQ:"ProShares UltraPro QQQ",SQQQ:"ProShares UltraPro Short QQQ",QQQ:"Invesco QQQ Trust",SPY:"SPDR S&P 500 ETF Trust",NVDA:"NVIDIA"};
+const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{if(v===null||v===undefined)return null;const s=String(v).replace(/[,\s$₩]/g,"");if(s===""||s==="-")return null;const n=Number(s);return isFinite(n)?n:null};
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const opt=Object.assign({cur:"USD",dec:2},LS("tlog.opt")||{});
+const sym=()=>opt.cur==="KRW"?"₩":"$";
+const fp=n=>n==null?"–":sym()+n.toLocaleString("en-US",{minimumFractionDigits:+opt.dec,maximumFractionDigits:+opt.dec});
+const raw=n=>n==null?"":String(Math.round(n*10**+opt.dec)/10**+opt.dec);
+const fpc=n=>n==null?"–":(n>0?"+":"")+n.toFixed(2)+"%";
+const money=n=>n==null?"–":(n>0?"+":n<0?"−":"")+sym()+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:opt.cur==="KRW"?0:2,maximumFractionDigits:opt.cur==="KRW"?0:2});
+const cls=n=>n>0?"up":n<0?"dn":"";
+const r4=n=>n==null?null:Math.round(n*1e4)/1e4;
+
+/* ---------- state & storage ---------- */
+let items={};           // id -> trade
+let mode="local";       // "local" | "db"
+let col=null;
+const localKey="tlog.v1";
+const loadLocal=()=>{const m=LS(localKey);return m&&typeof m==="object"?m:{}};
+items=loadLocal();
+const saveLocal=()=>{if(mode==="local")LS(localKey,items)};
+
+async function put(t){
+  t.updated=Date.now();items[t.id]=t;
+  if(mode==="db"){try{await col.doc(t.id).set(JSON.parse(JSON.stringify(t)))}catch(e){toast(e&&e.code==="quota_exceeded"?"저장 공간이 꽉 찼어요. 오래된 기록을 지워 주세요.":"저장하지 못했어요. 다시 시도해 주세요.")}}
+  else saveLocal();
+  render();
+}
+async function del(id){
+  delete items[id];
+  if(mode==="db"){try{await col.doc(id).delete()}catch(e){toast("삭제하지 못했어요.")}}else saveLocal();
+  render();
+}
+
+let cash={},cashCol=null;const cashKey="tlog.cash";
+const loadCashLocal=()=>{const m=LS(cashKey);return m&&typeof m==="object"?m:{}};
+cash=loadCashLocal();
+async function putCash(c){c.updated=Date.now();cash[c.id]=c;
+  if(mode==="db"&&cashCol){try{await cashCol.doc(c.id).set(JSON.parse(JSON.stringify(c)))}catch(e){toast("예수금을 저장하지 못했어요.")}}else LS(cashKey,cash);render()}
+async function delCash(id){delete cash[id];if(mode==="db"&&cashCol){try{await cashCol.doc(id).delete()}catch(e){toast("삭제하지 못했어요.")}}else LS(cashKey,cash);render()}
+
+function setSync(t){$("sync").textContent=t}
+async function connect(){
+  setSync("이 휴대폰에 저장");
+  try{if(navigator.storage&&navigator.storage.persist){const ok=await navigator.storage.persist();if(!ok)whereTxt+=" 브라우저가 저장 공간을 오래 지켜 준다고 약속하지 않았으니, 백업 파일을 가끔 받아 두세요."}}catch(e){}
+}
+let whereTxt="기록은 이 휴대폰의 브라우저 안에만 저장돼요. 인터넷이나 다른 기기로 보내지 않아요. 휴대폰을 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 받아 두세요. 수수료와 세금은 계산에 넣지 않아요.";
+function whereLocal(){whereTxt="지금은 계정 저장소에 연결되지 않아 이 기기의 브라우저에만 저장하고 있어요. 다른 기기에서는 보이지 않고, 브라우저 데이터를 지우면 사라질 수 있어요. 연결되면 자동으로 옮겨 담아요. 수수료와 세금은 계산에 넣지 않아요."}
+
+/* ---------- derived ---------- */
+const noteLog=t=>Array.isArray(t.notes)?t.notes.slice().sort((a,b)=>a.ts-b.ts):(t.note?[{ts:t.created||t.updated||Date.now(),text:t.note}]:[]);
+const stamp=ms=>{const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
+const noonTs=d=>new Date(d+"T12:00").getTime();
+const dayOf=ms=>{const d=new Date(ms);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const stampFor=d=>d===today()?Date.now():noonTs(d);
+const buyTs=t=>t.holding||t.buyPx==null||!t.buyDate?null:t.buyTs??(t.updated&&dayOf(t.updated)===t.buyDate?t.updated:noonTs(t.buyDate));
+const sellTs=t=>t.sellPx==null||!t.sellDate?null:t.sellTs??(t.updated&&dayOf(t.updated)===t.sellDate?t.updated:noonTs(t.sellDate));
+const status=t=>t.cancel?"cancel":t.sellPx!=null?"done":t.buyPx!=null?"held":"plan";
+const SL={plan:"매수 전",held:"보유 중",done:"매도 완료",cancel:"취소"};
+const pnl=t=>{if(t.buyPx==null||t.sellPx==null)return null;const q=t.sellQty??t.buyQty;return q==null?null:(t.sellPx-t.buyPx)*q};
+const retP=t=>t.buyPx&&t.sellPx!=null?(t.sellPx/t.buyPx-1)*100:null;
+const dict=()=>{const d=Object.assign({},SEED);Object.values(items).forEach(t=>{if(t.ticker&&t.name)d[t.ticker]=t.name});return d};
+
+/* ---------- calculator ---------- */
+const calc=Object.assign({ref:"",disc:"",buy:"",avg:"",now:"",ret:"",sell:"",tk:"",qty:"",bLast:"disc",sLast:"ret",mode:"new"},LS("tlog.calc")||{});
+const F={cRef:"ref",cDisc:"disc",cBuy:"buy",cAvg:"avg",cNow:"now",cRet:"ret",cSell:"sell",cTk:"tk",cQty:"qty"};
+for(const id in F)$(id).value=calc[F[id]]||"";
+const pc=x=>String(r4(x).toFixed(2)).replace(/\.00$/,"");
+const baseOf=()=>calc.mode==="own"?num($("cAvg").value):num($("cBuy").value);
+function recalc(src){
+  if(calc.mode==="new"){
+    const ref=num($("cRef").value),disc=num($("cDisc").value),buy=num($("cBuy").value);
+    if(src==="cDisc"||src==="cRef"&&calc.bLast==="disc"){if(ref&&disc!=null)$("cBuy").value=raw(ref*(1-disc/100))}
+    else if(src==="cBuy"||src==="cRef"&&calc.bLast==="buy"){if(ref&&buy!=null)$("cDisc").value=pc((1-buy/ref)*100)}
+  }
+  const base=baseOf(),ret=num($("cRet").value),sell=num($("cSell").value);
+  const fromRet=src==="cRet"||(src!=="cSell"&&calc.sLast==="ret");
+  if(fromRet){if(base&&ret!=null)$("cSell").value=raw(base*(1+ret/100))}
+  else if(base&&sell!=null)$("cRet").value=pc((sell/base-1)*100);
+  const s2=num($("cSell").value),rt=num($("cRet").value),q=num($("cQty").value);
+  $("rBuyLab").textContent=calc.mode==="own"?"평균 매수가":"목표 매수가";
+  $("rBuy").textContent=fp(base);$("rSell").textContent=fp(s2);
+  const bits=[];
+  if(calc.mode==="new"){const ref=num($("cRef").value),d=num($("cDisc").value);if(base!=null&&ref)bits.push(`현재가 대비 ${d>=0?"−":"+"}${Math.abs(d??0).toFixed(2)}%`)}
+  else{const now=num($("cNow").value);if(base&&now)bits.push(`지금 ${fpc((now/base-1)*100)}`+(q?` (${money((now-base)*q)})`:""))}
+  if(base&&s2!=null){bits.push(`매도 시 ${fpc(rt)}`+(rt<0?" 손절":"")+(q?` · ${q}주 손익 ${money((s2-base)*q)}`:""))}
+  else if(base!=null&&q)bits.push(`${q}주 ${fp(base*q)}`);
+  const lc=lastCash();if(calc.mode==="new"&&base&&lc){bits.push(`예수금 ${fp(lc.cash)}로 최대 ${Math.floor(lc.cash/base)}주`+(q&&q*base>lc.cash?" · 예수금 부족":""))}
+  $("rNote").textContent=bits.length?bits.join(" · "):(calc.mode==="own"?"평균 매수가와 목표 수익률을 넣어 주세요":"현재가와 할인율, 목표 수익률을 넣어 주세요");
+  for(const id in F)calc[F[id]]=$(id).value;LS("tlog.calc",calc);
+}
+for(const id of["cRef","cDisc","cBuy","cAvg","cNow","cRet","cSell","cQty"])$(id).addEventListener("input",()=>{
+  if(id==="cDisc")calc.bLast="disc";if(id==="cBuy")calc.bLast="buy";if(id==="cRet")calc.sLast="ret";if(id==="cSell")calc.sLast="sell";recalc(id)});
+$("cTk").addEventListener("input",()=>{calc.tk=$("cTk").value;LS("tlog.calc",calc)});
+document.querySelectorAll(".chips[data-for]").forEach(c=>c.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const f=$(c.dataset.for);f.value=b.textContent;f.dispatchEvent(new Event("input",{bubbles:true}))}));
+function setMode(m){calc.mode=m;$("mNew").setAttribute("aria-selected",m==="new");$("mOwn").setAttribute("aria-selected",m==="own");$("mState").setAttribute("aria-selected",m==="state");
+  $("planWrap").hidden=m==="state";$("paneState").hidden=m!=="state";if(m==="state"){buildState();LS("tlog.calc",calc);return}
+  $("paneNew").hidden=m!=="new";$("paneOwn").hidden=m!=="own";$("resBox").querySelector(".tapme").textContent=m==="own"?"눌러서 보유분 매도 계획 저장 ›":"눌러서 계획 저장 ›";
+  $("lQty").textContent=m==="own"?"보유 수량 (주)":"수량 (주)";recalc("mode")}
+$("mNew").onclick=()=>setMode("new");$("mOwn").onclick=()=>setMode("own");$("mState").onclick=()=>setMode("state");
+
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function fromCalc(kind,confirmed){
+  const tk=$("cTk").value.trim().toUpperCase();
+  const t={id:newId(),created:Date.now(),planDate:today(),ticker:tk,name:tk?(dict()[tk]||""):"",
+    refPx:null,discPct:null,planBuy:null,retPct:num($("cRet").value),planSell:num($("cSell").value),planQty:num($("cQty").value),
+    buyPx:null,buyQty:null,buyDate:"",sellPx:null,sellQty:null,sellDate:"",note:"",cancel:false,holding:false,sellHist:[]};
+  if(kind==="own"){
+    t.holding=true;t.buyPx=num($("cAvg").value);t.buyQty=t.planQty;t.refPx=num($("cNow").value);
+    if(t.buyPx==null){toast("평균 매수가를 넣어 주세요");return}
+  }else{
+    t.refPx=num($("cRef").value);t.discPct=num($("cDisc").value);t.planBuy=num($("cBuy").value);
+    if(t.planBuy==null&&t.refPx==null){toast("현재가나 목표 매수가를 넣어 주세요");return}
+    if(kind==="fill"){t.buyPx=t.planBuy??t.refPx;t.buyQty=t.planQty;t.buyDate=today()}
+  }
+  if(!confirmed){askSave(t);return}
+}
+function askSave(t){
+  const q=t.planQty,base=t.buyPx??t.planBuy;
+  const line=t.holding?`보유분 평균 ${fp(t.buyPx)}${q?` ×${q}주`:""}<br>매도 계획 ${fp(t.planSell)}${t.retPct!=null?` (${fpc(t.retPct)}${t.retPct<0?" 손절":""})`:""}`
+    :`매수 ${fp(t.planBuy)}${q?` ×${q}주`:""}<br>매도 ${fp(t.planSell)}${t.retPct!=null?` (${fpc(t.retPct)}${t.retPct<0?" 손절":""})`:""}`;
+  openSheet(head(t.holding?"보유분 매도 계획을 저장할까요?":"이 계획을 저장할까요?")+`<div class="ask"><b>${t.ticker?esc(t.ticker):"종목 미입력"}</b><br>${line}${base&&t.planSell!=null&&q?`<br>예상 손익 ${money((t.planSell-base)*q)}`:""}</div>`+
+    `<div class="row2"><button class="btn sec" id="askNo">아니요</button><button class="btn pri" id="askYes">네</button></div>`);
+  $("askNo").onclick=closeSheet;
+  $("askYes").onclick=()=>{put(t);closeSheet();filter="all";document.querySelectorAll("#filters button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.f==="all"));render();
+    toast(t.holding?"보유분 매도 계획을 저장했어요":"계획을 저장했어요");
+    const el=document.querySelector(`[data-id="${t.id}"]`);(el||$("list")).scrollIntoView({behavior:"smooth",block:"center"})};
+}
+$("resBox").onclick=()=>fromCalc(calc.mode==="own"?"own":"plan");
+
+/* ---------- list ---------- */
+let filter="all";
+$("filters").onclick=e=>{const b=e.target.closest("button");if(!b)return;filter=b.dataset.f;document.querySelectorAll("#filters button").forEach(x=>x.setAttribute("aria-pressed",x===b));render()};
+const md=s=>s?s.slice(5).replace("-","/"):"";
+function cardHtml(t){
+  const st=status(t),tk=t.ticker?`<span class="tk">${esc(t.ticker)}</span>${t.name?`<span class="nm">${esc(t.name)}</span>`:""}`:`<span class="tk empty">종목 미입력</span>`;
+  const retTxt=t.retPct!=null?` <i>(${t.retPct>0?"+":""}${esc(t.retPct)}%${t.retPct<0?" 손절":""})</i>`:"";
+  let plan,fill="";
+  if(t.holding){
+    plan=`<div class="ln"><i>보유분</i> 평균 ${fp(t.buyPx)}${t.buyQty?` ×${esc(t.buyQty)}`:""} → 매도 계획 ${fp(t.planSell)}${retTxt}</div>`;
+    if(t.sellPx!=null){const r=retP(t),p=pnl(t);fill=`<div class="ln"><i>체결</i> 매도 ${fp(t.sellPx)}${t.sellQty?` ×${esc(t.sellQty)}`:""} <b class="${cls(r)}">${fpc(r)}</b>${p!=null?` <span class="${cls(p)}">${money(p)}</span>`:""}</div>`}
+  }else{
+    plan=`<div class="ln"><i>계획</i> 매수 ${fp(t.planBuy)}${t.discPct!=null?` <i>(${t.discPct>=0?"−":"+"}${esc(Math.abs(t.discPct))}%)</i>`:""} → 매도 ${fp(t.planSell)}${retTxt}${t.planQty?` <i>· ${esc(t.planQty)}주</i>`:""}</div>`;
+    if(t.buyPx!=null){const r=retP(t),p=pnl(t);
+      fill=`<div class="ln"><i>체결</i> 매수 ${fp(t.buyPx)}${t.buyQty?` ×${esc(t.buyQty)}`:""}${t.sellPx!=null?` → 매도 ${fp(t.sellPx)} <b class="${cls(r)}">${fpc(r)}</b>${p!=null?` <span class="${cls(p)}">${money(p)}</span>`:""}`:""}</div>`}
+  }
+  const hist=(t.sellHist||[]).length?`<div class="dt">매도 계획 ${t.sellHist.length}번 바꿈 · 처음 ${fp(t.sellHist[0].px)}</div>`:"";
+  const dates=[t.planDate&&(t.holding?"등록 ":"계획 ")+md(t.planDate),t.buyDate&&"매수 "+md(t.buyDate),t.sellDate&&"매도 "+md(t.sellDate)].filter(Boolean).join(" · ");
+  return `<li><button class="card" data-id="${esc(t.id)}"><div class="top"><div>${tk}</div><span class="badge ${st}">${SL[st]}</span></div>${plan}${fill}${(()=>{const L=noteLog(t);if(!L.length)return"";const z=L[L.length-1];return `<div class="idea"><i style="font-style:normal;color:var(--mut)">${stamp(z.ts)}${L.length>1?` · ${L.length}개`:""}</i> ${esc(z.text)}</div>`})()}${hist}${dates?`<div class="dt">${dates}</div>`:""}</button></li>`;
+}
+function render(){
+  const all=Object.values(items).sort((a,b)=>(b.created||0)-(a.created||0));
+  const shown=all.filter(t=>filter==="all"||status(t)===filter);
+  $("list").innerHTML=shown.length?shown.map(cardHtml).join(""):`<li class="empty-state">${filter==="all"?"아직 기록이 없어요. 위에서 계산하고 청록색 칸을 누르면 여기에 쌓여요.":({plan:"매수 전인 계획이 없어요. 매수 완료를 누른 기록은 ‘보유 중’으로 옮겨 가요.",held:"보유 중인 기록이 없어요. 매도 완료를 누른 기록은 ‘매도 완료’로 옮겨 가요.",done:"매도 완료한 기록이 없어요."}[filter]||"이 상태의 기록이 없어요.")}</li>`;
+  const cnt={all:all.length};all.forEach(t=>{const k=status(t);cnt[k]=(cnt[k]||0)+1});
+  document.querySelectorAll("#filters button").forEach(b=>{b.dataset.l=b.dataset.l||b.textContent;b.textContent=`${b.dataset.l} ${cnt[b.dataset.f]||0}`});
+  $("sPlan").textContent=all.filter(t=>status(t)==="plan").length;
+  $("sHeld").textContent=all.filter(t=>status(t)==="held").length;
+  const tot=all.filter(t=>status(t)==="done").reduce((s,t)=>s+(pnl(t)||0),0);
+  $("sPnl").textContent=money(tot);$("sPnl").className=cls(tot);
+  $("tkList").innerHTML=Object.entries(dict()).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join("");
+  renderCash();fitList();
+  if(calc.mode==="state"&&!stateDirty&&!$("paneState").contains(document.activeElement))buildState();
+}
+/* ---------- cash ---------- */
+const cashList=()=>Object.values(cash).sort((a,b)=>a.at-b.at);
+const lastCash=()=>{const l=cashList();return l[l.length-1]||null};
+function flows(from,to){let buy=0,sell=0,nb=0,ns=0;
+  Object.values(items).forEach(t=>{const b=buyTs(t),x=sellTs(t);
+    if(b!=null&&b>from&&b<=to&&t.buyQty){buy+=t.buyPx*t.buyQty;nb++}
+    const sq=t.sellQty??t.buyQty;if(x!=null&&x>from&&x<=to&&sq){sell+=t.sellPx*sq;ns++}});
+  return{buy,sell,nb,ns}}
+function recon(c){const l=cashList(),i=l.findIndex(x=>x.id===c.id),prev=i>0?l[i-1]:null;if(!prev)return null;
+  const f=flows(prev.at,c.at),exp=prev.cash-f.buy+f.sell;return{prev,...f,exp,diff:c.cash-exp}}
+const holdList=c=>Array.isArray(c.holdings)?c.holdings:Object.values(c.prices||{});
+const holdVal=c=>holdList(c).reduce((s,p)=>s+(p.px&&p.qty?p.px*p.qty:0),0);
+const tkSafe=t=>String(t||"").toUpperCase().replace(/[^A-Z0-9.^=-]/g,"");
+const yhoo=t=>tkSafe(t)?"https://finance.yahoo.com/quote/"+encodeURIComponent(tkSafe(t))+"/history/":"";
+const when=ms=>{const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
+function renderCash(){const c=lastCash();
+  if(!c){$("cashNow").textContent="기록 없음";$("cashSub").textContent="눌러서 예수금 기록";$("cashTot").textContent="–";$("cashDiff").textContent="";return}
+  $("cashNow").textContent=fp(c.cash);$("cashSub").textContent=when(c.at)+" 기록";
+  const hv=holdVal(c);$("cashTot").textContent=fp(c.cash+hv);
+  const r=recon(c);$("cashDiff").textContent=r?`직전과 차액 ${money(r.diff)}`:(hv?`보유 평가 ${fp(hv)}`:"")}
+const localDT=ms=>{const d=new Date(ms);return dayOf(ms)+"T"+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+let stateDirty=false;
+function buildState(){const P=$("paneState");stateDirty=false;
+  const lc=lastCash(),held=Object.values(items).filter(t=>status(t)==="held");
+  let hrows=lc?holdList(lc).map(h=>({tk:h.tk||"",qty:h.qty??"",avg:h.avg??"",px:h.px??""})):[];
+  const have=new Set(hrows.map(h=>tkSafe(h.tk)).filter(Boolean));
+  held.forEach(t=>{const k=tkSafe(t.ticker);if(lc&&Array.isArray(lc.holdings)&&!((buyTs(t)??0)>lc.at||(t.created||0)>lc.at))return;if(k&&have.has(k))return;
+    if(k)have.add(k);hrows.push({tk:t.ticker||"",qty:t.buyQty??"",avg:t.buyPx??"",px:t.refPx??""})});
+  const hist=cashList().slice().reverse().map(c=>{const r=recon(c),hv=holdVal(c);
+    const line=r?`직전 ${fp(r.prev.cash)} − 매수 ${fp(r.buy)} + 매도 ${fp(r.sell)} = 예상 ${fp(r.exp)} · 차액 <b class="${cls(r.diff)}">${money(r.diff)}</b>`:"첫 기록";
+    return `<li><div><b>${when(c.at)} · ${fp(c.cash)}</b>${hv?` <span style="color:var(--mut)">· 보유 평가 ${fp(hv)} · 총 ${fp(c.cash+hv)}</span>`:""}<div style="color:var(--mut);font-size:13px">${line}${c.note?" · "+esc(c.note):""}</div></div><button class="rm" data-id="${esc(c.id)}">삭제</button></li>`}).join("");
+  P.innerHTML=`<p class="hint" style="margin:0 0 12px">지금 예수금과 보유 주식을 적어 두면, 다음 기록 때 그사이 매수·매도 금액과 비교해 차액(수수료 등)을 보여 줘요. 전일 종가는 링크로 야후 시세를 열어 확인한 뒤 적어 주세요.</p><div class="row2 f"><div><label for="kCash">예수금 ($)</label><input id="kCash" inputmode="decimal" value="${esc(lc?raw(lc.cash):"")}"></div><div><label for="kAt">기록 일시</label><input id="kAt" type="datetime-local" value="${localDT(Date.now())}"></div></div>`+
+    `<h3 class="sub" style="margin-top:4px">보유 주식</h3><p class="hint" style="margin:0">평균 단가를 비워 두면 저장할 때 전일 종가로 채워져요.</p><div id="hBox"></div><button class="addh" id="hAdd" type="button">+ 종목 추가</button>`+
+    `<div class="calcline" id="kLine"></div>`+fld("kNote","메모 (선택)","","text")+`<button class="btn pri" id="kSave" style="margin-top:4px">예수금 저장</button>`+
+    (hist?`<h3 class="sub">지난 기록</h3><ul class="clist" id="kHist">${hist}</ul>`:"");
+  const readH=()=>[...$("hBox").querySelectorAll(".hrow")].map(r=>({tk:r.querySelector(".hTk").value.trim().toUpperCase(),qty:r.querySelector(".hQty").value,avg:r.querySelector(".hAvg").value,px:r.querySelector(".hPx").value}));
+  const plTxt=h=>{const q=num(h.qty),a=num(h.avg),x=num(h.px);return q&&a&&x?`평가 ${fp(q*x)} · 손익 ${money((x-a)*q)} (${fpc((x/a-1)*100)})`:""};
+  const v2=x=>x===""||x==null?"":raw(num(x));
+  const drawH=list=>{$("hBox").innerHTML=list.map((h,i)=>{const u=yhoo(h.tk),pl=plTxt(h);return `<div class="hrow">`+
+    `<label>종목<input class="hTk" list="tkList" autocapitalize="characters" autocomplete="off" placeholder="SOXL" value="${esc(h.tk)}"></label>`+
+    `<label>주식 수<input class="hQty" inputmode="decimal" placeholder="10" value="${esc(h.qty)}"></label>`+
+    `<button class="hDel" type="button" aria-label="${i+1}번째 종목 빼기">×</button>`+
+    `<label>평균 단가 ($)<input class="hAvg" inputmode="decimal" placeholder="비우면 종가로" value="${esc(v2(h.avg))}"></label>`+
+    `<label>전일 종가 ($)<input class="hPx" inputmode="decimal" placeholder="24.50" value="${esc(v2(h.px))}"></label><span></span>`+
+    `<span class="hPl ${(()=>{const a=num(h.avg),x=num(h.px);return a&&x?cls(x-a):""})()}">${esc(pl)}</span>`+
+    `<a class="hLink" ${u?`href="${esc(u)}"`:"hidden"} target="_blank" rel="noopener">${esc(tkSafe(h.tk))} 전일 종가 야후에서 보기 ↗</a></div>`}).join("")};
+  drawH(hrows);
+  $("hAdd").onclick=()=>{const l=readH();l.push({tk:"",qty:"",avg:"",px:""});drawH(l);stateDirty=true;const r=$("hBox").lastElementChild;r&&r.querySelector(".hTk").focus()};
+  $("hBox").onclick=e=>{const b=e.target.closest(".hDel");if(!b)return;const rowsEl=[...$("hBox").querySelectorAll(".hrow")],i=rowsEl.indexOf(b.closest(".hrow")),l=readH();l.splice(i,1);drawH(l);stateDirty=true;upd()};
+  $("hBox").addEventListener("input",e=>{const r=e.target.closest(".hrow");if(!r)return;
+    const h={qty:r.querySelector(".hQty").value,avg:r.querySelector(".hAvg").value,px:r.querySelector(".hPx").value},pe=r.querySelector(".hPl"),a=num(h.avg),x=num(h.px);
+    pe.textContent=plTxt(h);pe.className="hPl "+(a&&x?cls(x-a):"");
+    if(!e.target.classList.contains("hTk"))return;const ln=r.querySelector(".hLink"),u=yhoo(e.target.value);
+    if(u){ln.href=u;ln.hidden=false;ln.textContent=tkSafe(e.target.value)+" 전일 종가 야후에서 보기 ↗"}else ln.hidden=true});
+  const upd=()=>{const v=num($("kCash").value),at=new Date($("kAt").value).getTime()||Date.now(),l=cashList().filter(c=>c.at<at),prev=l[l.length-1];
+    let hv=0,cost=0,pc2=0;readH().forEach(h=>{const q=num(h.qty),x=num(h.px),a=num(h.avg);if(q&&x){hv+=q*x;if(a){cost+=q*a;pc2+=q*x}}});
+    const bits=[];if(v!=null&&hv)bits.push(`총자산 ${fp(v+hv)} (보유 평가 ${fp(hv)}${cost?`, 평가손익 ${money(pc2-cost)}`:""})`);
+    if(prev&&v!=null){const f=flows(prev.at,at),exp=prev.cash-f.buy+f.sell;bits.push(`직전 ${fp(prev.cash)} (${when(prev.at)}) − 매수 ${fp(f.buy)}${f.nb?` ${f.nb}건`:""} + 매도 ${fp(f.sell)}${f.ns?` ${f.ns}건`:""} = 예상 ${fp(exp)} → 차액 ${money(v-exp)} (수수료 등)`)}
+    else if(!prev)bits.push("첫 기록이에요. 다음 기록부터 차액이 계산돼요.");
+    $("kLine").textContent=bits.join(" · ")};
+  P.oninput=()=>{stateDirty=true;upd()};P.onchange=upd;upd();
+  $("kSave").onclick=()=>{const v=num($("kCash").value);if(v==null){toast("예수금을 넣어 주세요");return}
+    const at=new Date($("kAt").value).getTime()||Date.now();
+    const holdings=readH().filter(h=>h.tk||num(h.qty)!=null||num(h.avg)!=null||num(h.px)!=null).map(h=>({tk:h.tk,qty:num(h.qty),avg:num(h.avg)??num(h.px),px:num(h.px)}));
+    putCash({id:newId(),at,cash:v,holdings,note:$("kNote").value.trim()});buildState();toast("예수금을 기록했어요")};
+  const h=$("kHist");if(h)h.onclick=e=>{const b=e.target.closest(".rm");if(!b)return;const keep=cash[b.dataset.id];delCash(b.dataset.id);buildState();toast("예수금 기록을 지웠어요",()=>{putCash(keep);buildState()})};
+}
+$("cashCard").onclick=()=>{setMode("state");scrollTo({top:0,behavior:"smooth"})};
+
+function fitList(){const L=$("list"),lis=[...L.children];
+  if(lis.length>3){L.style.maxHeight=lis.slice(0,3).reduce((h,li)=>h+li.offsetHeight,0)+"px";$("more").hidden=false;$("more").textContent=`최근 3건만 보여요. 목록을 위로 밀면 ${lis.length-3}건 더 있어요.`}
+  else{L.style.maxHeight="";$("more").hidden=true}}
+addEventListener("resize",()=>fitList());document.fonts?.ready?.then(()=>fitList());
+$("list").onclick=e=>{const b=e.target.closest("button.card");if(b)openMenu(b.dataset.id)};
+
+/* ---------- sheet ---------- */
+const sheet=$("sheet"),scrim=$("scrim");
+function openSheet(html){sheet.oninput=null;sheet.onchange=null;sheet.innerHTML=`<div class="grab"></div>`+html;sheet.classList.add("open");scrim.classList.add("open");const x=sheet.querySelector(".x");if(x)x.onclick=closeSheet}
+function closeSheet(){sheet.classList.remove("open");scrim.classList.remove("open")}
+scrim.onclick=closeSheet;addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+const head=(title,t)=>`<div class="sh-head"><div><h2 id="shTitle">${title}</h2>${t?`<div class="hint" style="margin:2px 0 0">${t.ticker?esc(t.ticker):"종목 미입력"} · ${SL[status(t)]}</div>`:""}</div><button class="x" aria-label="닫기">×</button></div>`;
+const fld=(id,lab,val,type)=>`<div class="f"><label for="${id}">${lab}</label><input id="${id}" ${type==="date"?'type="date"':type==="text"?'type="text"':'inputmode="decimal"'} value="${esc(val??"")}"></div>`;
+
+function openMenu(id){
+  const t=items[id];if(!t)return;const st=status(t);
+  const acts=[];
+  if(st==="plan"||st==="cancel")acts.push(["buy","매수 완료","pri"]);
+  if(st==="held")acts.push(["sell","매도 완료","pri"]);
+  if(st==="held"&&!t.holding)acts.push(["unbuy","매수 완료 해제","sec"]);
+  if(st==="done")acts.push(["unsell","매도 완료 해제","sec"]);
+  if(st==="held")acts.push(["buy",t.holding?"평균 매수가·수량 고치기":"확정 매수가 고치기","sec"]);
+  if(st==="done")acts.push(["sell","확정 매도가 고치기","sec"]);
+  acts.push(["info","아이디어 기입","sec"]);
+  if(st!=="done")acts.push(["resell","매도 계획 바꾸기","sec"]);
+  if(st==="plan"&&!t.holding)acts.push(["plan","매수 계획 고치기","sec"]);
+  acts.push(["del",st==="plan"?"계획 삭제":"삭제","dang"]);
+  openSheet(head(t.ticker?esc(t.ticker):"이 기록",t)+`<div class="menu">${acts.map(a=>`<button class="btn ${a[2]}" data-a="${a[0]}">${a[1]}</button>`).join("")}</div>`);
+  sheet.querySelector(".menu").onclick=e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
+    if(a==="buy")formBuy(t);else if(a==="resell")formResell(t);else if(a==="sell")formSell(t);else if(a==="info")formInfo(t);else if(a==="plan")formPlan(t);
+    else if(a==="unbuy"){const keep=t;put(Object.assign({},t,{buyPx:null,buyQty:null,buyDate:"",buyTs:null,buyWhy:""}));closeSheet();toast("매수 완료를 해제했어요",()=>put(keep))}
+    else if(a==="unsell"){const keep=t;put(Object.assign({},t,{sellPx:null,sellQty:null,sellDate:"",sellTs:null,sellWhy:""}));closeSheet();toast("매도 완료를 해제했어요",()=>put(keep))}
+    else if(a==="del"){const keep=t;closeSheet();del(t.id);toast("삭제했어요",()=>put(keep))}};
+}
+function saveBtn(label){return `<button class="btn pri" id="eSave" style="margin-top:4px">${label}</button>`}
+function formBuy(t){
+  openSheet(head(t.holding?"평균 매수가·수량":"매수 완료",t)+fld("eBpx",t.holding?"평균 매수가":"확정 매수가 (실제 체결가)",raw(t.buyPx??t.planBuy))+`<div class="calcline" id="eBl"></div>`+fld("eBq","수량 (주)",t.buyQty??t.planQty)+(t.holding?"":fld("eBd","체결일",t.buyDate||today(),"date")+fld("eBw","이때 산 이유 (선택)",t.buyWhy||"","text"))+saveBtn(t.holding?"저장":"매수 완료로 저장"));
+  const upd=()=>{const p=num($("eBpx").value),q=num($("eBq").value);let s=[];if(p!=null&&t.refPx)s.push(`기준가 대비 ${fpc((p/t.refPx-1)*100)}`);if(p!=null&&t.planBuy)s.push(`계획가 대비 ${fpc((p/t.planBuy-1)*100)}`);if(p!=null&&q)s.push(`금액 ${fp(p*q)}`);$("eBl").textContent=s.join(" · ")};
+  sheet.oninput=upd;upd();
+  $("eSave").onclick=()=>{const p=num($("eBpx").value);if(p==null){toast("확정 매수가를 넣어 주세요");return}
+    const n=Object.assign({},t,{buyPx:p,buyQty:num($("eBq").value),buyDate:t.holding?t.buyDate:($("eBd").value||today()),cancel:false});
+    if(!t.holding)n.buyWhy=$("eBw").value.trim();
+    if(!t.holding){n.buyTs=n.buyDate===t.buyDate&&t.buyTs?t.buyTs:stampFor(n.buyDate)}
+    if(n.planSell==null&&n.retPct!=null)n.planSell=r4(p*(1+n.retPct/100));
+    put(n);closeSheet();toast(t.holding?"저장했어요":"매수 완료로 바꿨어요")};
+}
+function formSell(t){
+  const base=t.buyPx??t.planBuy;
+  openSheet(head("매도 완료",t)+`<div class="calcline">매수가 ${fp(base)}${t.buyQty?` · ${t.buyQty}주`:""}</div>`+fld("eSpx","확정 매도가 (실제 체결가)",raw(t.sellPx??t.planSell))+`<div class="calcline" id="eSl"></div>`+fld("eSq","수량 (주)",t.sellQty??t.buyQty)+fld("eSd","체결일",t.sellDate||today(),"date")+fld("eSw","이때 판 이유 (선택)",t.sellWhy||"","text")+saveBtn("매도 완료로 저장"));
+  const upd=()=>{const p=num($("eSpx").value),q=num($("eSq").value);$("eSl").textContent=p!=null&&base?`수익률 ${fpc((p/base-1)*100)}`+(q?` · 손익 ${money((p-base)*q)}`:""):""};
+  sheet.oninput=upd;upd();
+  $("eSave").onclick=()=>{const p=num($("eSpx").value);if(p==null){toast("확정 매도가를 넣어 주세요");return}
+    const n=Object.assign({},t,{sellPx:p,sellQty:num($("eSq").value),sellDate:$("eSd").value||today()});
+    n.sellTs=n.sellDate===t.sellDate&&t.sellTs?t.sellTs:stampFor(n.sellDate);n.sellWhy=$("eSw").value.trim();
+    if(n.buyPx==null){n.buyPx=base;n.buyQty=n.buyQty??n.sellQty}
+    put(n);closeSheet();toast("매도 완료로 바꿨어요")};
+}
+function formInfo(t){
+  const L=noteLog(t);
+  const logH=L.length?`<ul class="clist" id="nLog" style="max-height:32vh;margin:0 0 12px">${L.map((n,i)=>`<li><div><b style="font-weight:600;color:var(--mut)">${stamp(n.ts)}</b> ${esc(n.text)}</div><button class="rm" data-i="${i}" type="button">지우기</button></li>`).join("")}</ul>`:`<p class="hint" style="margin:0 0 12px">아직 적은 아이디어가 없어요. 적을 때마다 시각과 함께 아래로 쌓여요.</p>`;
+  openSheet(head("아이디어 기입",t)+logH+
+    `<div class="f"><label for="eNote">새 아이디어 한 줄</label><input id="eNote" type="text" placeholder="예: 반도체 지수 5일 연속 하락, 20일선 근처 대기"></div><button class="btn pri" id="nAdd" type="button">시각과 함께 추가</button>`+
+    `<h3 class="sub">종목</h3><div class="row2 f"><div><label for="eTk">티커</label><input id="eTk" list="tkList" autocapitalize="characters" autocomplete="off" value="${esc(t.ticker)}"></div>`+`<div><label for="eNm">종목명</label><input id="eNm" type="text" value="${esc(t.name)}"></div></div>`+`<button class="btn sec" id="eSave">종목 저장</button>`);
+  const cur=()=>items[t.id]||t;
+  $("eTk").addEventListener("input",()=>{const k=$("eTk").value.trim().toUpperCase(),d=dict();if(d[k]&&!$("eNm").value)$("eNm").value=d[k]});
+  const addNote=async()=>{const x=$("eNote").value.trim();if(!x){toast("아이디어를 한 줄 적어 주세요");return}
+    const c=cur(),n=noteLog(c).concat([{ts:Date.now(),text:x}]);await put(Object.assign({},c,{notes:n,note:""}));formInfo(items[t.id]||c);toast("아이디어를 추가했어요")};
+  $("nAdd").onclick=addNote;$("eNote").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addNote()}});
+  const lg=$("nLog");if(lg)lg.onclick=async e=>{const b=e.target.closest(".rm");if(!b)return;const c=cur(),n=noteLog(c),gone=n.splice(+b.dataset.i,1)[0];
+    await put(Object.assign({},c,{notes:n,note:""}));formInfo(items[t.id]||c);toast("한 줄을 지웠어요",async()=>{const c2=cur();await put(Object.assign({},c2,{notes:noteLog(c2).concat([gone]),note:""}));})};
+  $("eSave").onclick=()=>{const c=cur();put(Object.assign({},c,{ticker:$("eTk").value.trim().toUpperCase(),name:$("eNm").value.trim()}));closeSheet();toast("종목을 저장했어요")};
+}
+function formPlan(t){
+  openSheet(head("계획 가격",t)+fld("ePr","기준가 (현재가)",raw(t.refPx))+`<div class="pair f"><div><label for="ePd">할인율 %</label><input id="ePd" inputmode="decimal" value="${esc(t.discPct??"")}"></div><div class="sw">⇄</div><div><label for="ePb">목표 매수가</label><input id="ePb" inputmode="decimal" value="${esc(raw(t.planBuy))}"></div></div>`+
+  `<div class="pair f"><div><label for="ePr2">목표 수익률 %</label><input id="ePr2" inputmode="decimal" value="${esc(t.retPct??"")}"></div><div class="sw">⇄</div><div><label for="ePs">목표 매도가</label><input id="ePs" inputmode="decimal" value="${esc(raw(t.planSell))}"></div></div>`+
+  `<div class="calcline">${t.buyPx!=null?"수익률은 실제 매수가 "+fp(t.buyPx)+" 기준":"수익률은 목표 매수가 기준"}</div>`+fld("ePq","계획 수량 (주)",t.planQty)+saveBtn("저장"));
+  const g=i=>num($(i).value),pc=x=>String(r4(x).toFixed(2)).replace(/\.00$/,"");
+  const base=()=>t.buyPx??g("ePb");
+  sheet.oninput=(e=>{const id=e.target.id,ref=g("ePr");
+    if((id==="ePd"||id==="ePr")&&ref&&g("ePd")!=null)$("ePb").value=raw(ref*(1-g("ePd")/100));
+    if(id==="ePb"&&ref&&g("ePb")!=null)$("ePd").value=pc((1-g("ePb")/ref)*100);
+    const b=base();
+    if((id==="ePr2"||id==="ePd"||id==="ePb"||id==="ePr")&&b&&g("ePr2")!=null)$("ePs").value=raw(b*(1+g("ePr2")/100));
+    if(id==="ePs"&&b&&g("ePs")!=null)$("ePr2").value=pc((g("ePs")/b-1)*100)});
+  $("eSave").onclick=()=>{put(Object.assign({},t,{refPx:g("ePr"),discPct:g("ePd"),planBuy:g("ePb"),retPct:g("ePr2"),planSell:g("ePs"),planQty:g("ePq")}));closeSheet();toast("계획을 고쳤어요")};
+}
+function formResell(t){
+  const base=t.buyPx??t.planBuy;
+  const cur=t.planSell!=null?`지금 계획 ${fp(t.planSell)}${t.retPct!=null?` (${fpc(t.retPct)})`:""}`:"아직 매도 계획이 없어요";
+  const hist=(t.sellHist||[]).map(h=>`<div>${esc(h.at)} · ${fp(h.px)}${h.ret!=null?` (${fpc(h.ret)})`:""}${h.why?" · "+esc(h.why):""}</div>`).join("");
+  openSheet(head("새 매도 계획",t)+`<div class="calcline">${t.buyPx!=null?"매수가":"목표 매수가"} ${fp(base)}${(t.buyQty??t.planQty)?` · ${esc(t.buyQty??t.planQty)}주`:""} · ${cur}</div>`+
+   `<div class="pair f"><div><label for="eRr">새 목표 수익률 %</label><input id="eRr" inputmode="decimal" value="${esc(t.retPct??"")}"></div><div class="sw">⇄</div><div><label for="eRs">새 목표 매도가</label><input id="eRs" inputmode="decimal" value="${esc(raw(t.planSell))}"></div></div>`+
+   `<div class="chips" id="eRc"><button>3</button><button>5</button><button>8</button><button>0</button><button>-3</button><button>-5</button><button>-10</button></div>`+
+   `<div class="calcline" id="eRl"></div>`+fld("eWhy","바꾸는 이유 (선택)","","text")+
+   (hist?`<div class="calcline"><b>이전 매도 계획</b>${hist}</div>`:"")+saveBtn("새 계획 저장"));
+  const g=i=>num($(i).value),q=t.buyQty??t.planQty;
+  const upd=id=>{if(id==="eRr"&&base&&g("eRr")!=null)$("eRs").value=raw(base*(1+g("eRr")/100));if(id==="eRs"&&base&&g("eRs")!=null)$("eRr").value=pc((g("eRs")/base-1)*100);
+    const r=g("eRr"),p=g("eRs");$("eRl").textContent=base&&p!=null?`매도 시 ${fpc(r)}${r<0?" 손절":""}`+(q?` · 손익 ${money((p-base)*q)}`:""):""};
+  sheet.oninput=e=>upd(e.target.id);upd("");
+  $("eRc").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("eRr").value=b.textContent;upd("eRr")};
+  $("eSave").onclick=()=>{const p=g("eRs");if(p==null){toast("새 목표 매도가를 넣어 주세요");return}
+    const hist2=(t.sellHist||[]).concat(t.planSell!=null?[{at:t.planAt||t.planDate||today(),ts:t.planTs||null,px:t.planSell,ret:t.retPct,why:t.planWhy||""}]:[]);
+    put(Object.assign({},t,{planSell:p,retPct:g("eRr"),planAt:today(),planTs:Date.now(),planWhy:$("eWhy").value.trim(),sellHist:hist2}));closeSheet();toast("새 매도 계획을 저장했어요")};
+}
+function loadCalc(t){
+  const set=(id,v)=>{$(id).value=v==null?"":String(v)};
+  if(t.holding){set("cAvg",raw(t.buyPx));set("cNow",t.refPx!=null?raw(t.refPx):null)}
+  else{set("cRef",t.refPx!=null?raw(t.refPx):null);set("cDisc",t.discPct);set("cBuy",raw(t.buyPx??t.planBuy))}
+  set("cRet",t.retPct);set("cSell",t.planSell!=null?raw(t.planSell):null);calc.sLast="ret";
+  set("cTk",t.ticker);set("cQty",t.buyQty??t.planQty);setMode(t.holding?"own":"new");closeSheet();scrollTo({top:0,behavior:"smooth"});
+}
+
+/* ---------- toast ---------- */
+let tt;function toast(msg,undo){$("toastMsg").textContent=msg;const u=$("toastUndo");u.hidden=!undo;u.onclick=()=>{undo&&undo();$("toast").style.display="none"};$("toast").style.display="flex";clearTimeout(tt);tt=setTimeout(()=>$("toast").style.display="none",undo?6000:2500)}
+
+/* ---------- export ---------- */
+const mStart=()=>today().slice(0,8)+"01";
+const xr={from:LS("tlog.xFrom")||mStart(),to:today(),kind:"all"};
+const inRange=t=>{const a=xr.from||"0000",b=xr.to||"9999";return[t.planDate,t.buyDate,t.sellDate].some(d=>d&&d>=a&&d<=b)};
+/* One fixed set of columns for every export. Each column has one meaning; rows leave what doesn't apply blank. */
+const XCOLS=[["kind","구분"],["date","일자"],["time","시각"],["item","항목"],["id","기록ID"],["tk","티커"],["nm","종목명"],
+ ["pRef","계획_기준가"],["pDisc","계획_할인율%"],["pBuy","계획_목표매수가"],["pQty","계획_수량"],["tSell","목표매도가"],["tRet","목표수익률%"],
+ ["bPx","매수_체결가"],["bQty","매수_수량"],["bAmt","매수_금액"],
+ ["sPx","매도_체결가"],["sQty","매도_수량"],["sAmt","매도_금액"],["rPl","실현손익"],["rRet","실현수익률%"],
+ ["hQty","보유_수량"],["hAvg","보유_평균단가"],["hClose","보유_전일종가"],["hVal","보유_평가금액"],["hPl","보유_평가손익"],["hRet","보유_평가수익률%"],
+ ["cash","예수금"],["cExp","예수금_예상"],["cDiff","예수금_차액"],["txt","내용"],["cur","통화"]];
+const TXTK=new Set(["kind","date","time","item","id","tk","nm","txt","cur"]);
+const hm=ms=>{if(!ms)return"";const d=new Date(ms);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+function allRows(only){const a=xr.from||"0000",b=xr.to||"9999",out=[];
+  const ev=(kind,date,ms,item,o)=>{if(!date||date<a||date>b||(only&&only!==kind))return;
+    const o2=Object.assign({kind,date,time:hm(ms),item,cur:opt.cur},o);
+    out.push({k:date+" "+(hm(ms)||"99:99")+" "+String(out.length).padStart(6,"0"),r:XCOLS.map(([k])=>{const v=o2[k];if(v==null||v===""||(typeof v==="number"&&!isFinite(v)))return"";return TXTK.has(k)?v:r4(v)})})};
+  Object.values(items).forEach(t=>{const base={id:t.id,tk:t.ticker||"",nm:t.name||""},hist=t.sellHist||[];
+    const first={tSell:hist.length?hist[0].px:t.planSell,tRet:hist.length?hist[0].ret:t.retPct};
+    if(t.holding)ev("매매기록",t.planDate,t.created,"보유분 등록",{...base,...first,hQty:t.buyQty,hAvg:t.buyPx});
+    else ev("매매기록",t.planDate,t.created,"매수 계획",{...base,...first,pRef:t.refPx,pDisc:t.discPct,pBuy:t.planBuy,pQty:t.planQty});
+    noteLog(t).forEach(x=>ev("매매기록",dayOf(x.ts),x.ts,"아이디어",{...base,txt:x.text}));
+    hist.forEach((h,i)=>{if(i===0)return;ev("매매기록",h.at,h.ts,"매도 계획 변경",{...base,tSell:h.px,tRet:h.ret,txt:h.why})});
+    if(hist.length)ev("매매기록",t.planAt,t.planTs,"매도 계획 변경",{...base,tSell:t.planSell,tRet:t.retPct,txt:t.planWhy});
+    if(t.buyPx!=null&&!t.holding)ev("매매기록",t.buyDate,buyTs(t),"매수 완료",{...base,bPx:t.buyPx,bQty:t.buyQty,bAmt:t.buyQty?t.buyPx*t.buyQty:null,txt:t.buyWhy});
+    if(t.sellPx!=null){const sq=t.sellQty??t.buyQty;ev("매매기록",t.sellDate,sellTs(t),"매도 완료",{...base,sPx:t.sellPx,sQty:sq,sAmt:sq?t.sellPx*sq:null,rPl:pnl(t),rRet:retP(t),txt:t.sellWhy})}});
+  cashList().forEach(c=>{const d=dayOf(c.at),r=recon(c);
+    ev("상태기록",d,c.at,"예수금",{id:c.id,cash:c.cash,cExp:r?r.exp:null,cDiff:r?r.diff:null,txt:c.note});
+    holdList(c).forEach(h=>{const q=h.qty,x=h.px,av=h.avg;
+      ev("상태기록",d,c.at,"보유",{id:c.id,tk:h.tk||"",nm:dict()[tkSafe(h.tk)]||"",hQty:q,hAvg:av,hClose:x,hVal:q&&x?q*x:null,hPl:q&&x&&av?(x-av)*q:null,hRet:x&&av?(x/av-1)*100:null})})});
+  return out.sort((p,q)=>p.k.localeCompare(q.k)).map(o=>o.r)}
+const getRows=()=>allRows(xr.kind==="trade"?"매매기록":xr.kind==="cash"?"상태기록":null),getCols=()=>XCOLS.map(c=>c[1]);
+const csvCell=v=>{const s=String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+function openExport(){
+  openSheet(head("내려받기")+`<div class="tabs t3" id="xKind"><button data-k="all" aria-selected="${xr.kind==="all"}">전체</button><button data-k="trade" aria-selected="${xr.kind==="trade"}">매매기록만</button><button data-k="cash" aria-selected="${xr.kind==="cash"}">상태기록만</button></div><p class="hint" id="xHint" style="margin:0 0 12px"></p>`+
+    `<div class="row2 f"><div><label for="xFrom">시작일</label><input id="xFrom" type="date" value="${esc(xr.from)}"></div><div><label for="xTo">종료일</label><input id="xTo" type="date" value="${esc(xr.to)}"></div></div>`+
+    `<div class="chips" id="xQuick"><button data-r="m">이번 달</button><button data-r="30">최근 30일</button><button data-r="y">올해</button><button data-r="all">전체</button></div>`+
+    `<p class="calcline" id="xInfo"></p><div class="row2"><button class="btn pri" id="xCsv">CSV 내려받기</button><button class="btn sec" id="xCopy">시트용 복사</button></div>`);
+  const info=()=>{xr.from=$("xFrom").value;xr.to=$("xTo").value;LS("tlog.xFrom",xr.from);$("xInfo").textContent=`이 기간에 ${getRows().length}줄이 있어요.`;
+    $("xHint").textContent="어느 것을 골라도 열 구성은 같아요. 한 줄에 사건 하나씩 날짜·시각 순이고, 해당 없는 칸은 비어 있어요."+(xr.kind==="all"?"":xr.kind==="cash"?" 상태기록 줄만 들어가요.":" 매매기록 줄만 들어가요.")};
+  $("xKind").onclick=e=>{const b=e.target.closest("button");if(!b)return;xr.kind=b.dataset.k;$("xKind").querySelectorAll("button").forEach(x=>x.setAttribute("aria-selected",x===b));info()};
+  sheet.oninput=info;sheet.onchange=info;info();
+  $("xQuick").onclick=e=>{const b=e.target.closest("button");if(!b)return;const r=b.dataset.r,d=today();
+    if(r==="m"){$("xFrom").value=mStart()}else if(r==="y"){$("xFrom").value=d.slice(0,4)+"-01-01"}else if(r==="all"){$("xFrom").value=""}
+    else{const x=new Date();x.setDate(x.getDate()-29);$("xFrom").value=x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")}
+    $("xTo").value=r==="all"?"":d;info()};
+  $("xCsv").onclick=async()=>{
+    const r=getRows();if(!r.length){toast("이 기간에는 기록이 없어요");return}
+    const txt=[getCols(),...r].map(x=>x.map(csvCell).join(",")).join("\r\n"),body=new TextEncoder().encode(txt),csv=new Uint8Array(body.length+3);
+    csv.set([0xEF,0xBB,0xBF],0);csv.set(body,3);
+    const fn=`${xr.kind==="cash"?"상태기록":xr.kind==="trade"?"매매기록":"전체기록"}_${xr.from||"처음"}_${xr.to||"오늘"}.csv`;
+    if(await saveFile(fn,csv)){closeSheet();toast("CSV를 내려받았어요")}};
+  $("xCopy").onclick=async()=>{
+    const r=getRows();if(!r.length){toast("이 기간에는 기록이 없어요");return}
+    const tsv=[getCols(),...r].map(x=>x.map(v=>String(v).replace(/[\t\n\r]/g," ")).join("\t")).join("\n");
+    try{await navigator.clipboard.writeText(tsv);closeSheet();toast(`${r.length}건을 복사했어요. 시트의 A1 칸에 붙여 넣으세요`)}catch(e){toast("복사가 막혔어요. CSV 내려받기를 써 주세요")}};
+}
+async function saveFile(fn,data){
+  try{const type=fn.endsWith(".json")?"application/json":"text/csv;charset=utf-8";const f=new File([data],fn,{type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})&&/Android|iPhone|iPad/i.test(navigator.userAgent)){try{await navigator.share({files:[f],title:fn});return true}catch(e){if(e&&e.name==="AbortError"){toast("내려받기를 취소했어요");return false}}}
+    const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}
+  catch(e){toast("내려받지 못했어요");return false}}
+$("openExp").onclick=openExport;
+
+/* ---------- settings ---------- */
+function openSettings(){
+  openSheet(head("설정")+`<div class="row2 f"><div><label for="oCur">통화</label><select id="oCur"><option value="USD">달러 ($)</option><option value="KRW">원 (₩)</option></select></div>`+
+    `<div><label for="oDec">가격 소수 자리</label><select id="oDec"><option value="2">2자리</option><option value="3">3자리</option><option value="0">0자리</option></select></div></div>`+
+    `<p class="calcline">${esc(whereTxt)}</p>`+
+    `<h3 class="sub">백업</h3><p class="hint" style="margin:0 0 8px">모든 기록을 파일 하나로 받아 두었다가 다른 기기나 앱에서 불러올 수 있어요. 같은 기록은 더 최근 것으로 합쳐져요.</p>`+
+    `<div class="row2 f"><button class="btn sec" id="bOut" type="button">백업 파일 내려받기</button><label class="btn sec" for="bIn" style="margin:0;color:var(--ink);font-size:16px">백업 불러오기</label></div><input id="bIn" type="file" accept=".json,application/json" hidden>`+
+    `<button class="btn dang" id="wipe" style="margin-top:4px">기록 모두 지우기</button>`);
+  $("bOut").onclick=async()=>{const data=JSON.stringify({app:"tlog",version:1,exported:Date.now(),opt,items:Object.values(items),cash:Object.values(cash)});
+    if(await saveFile(`매매기록장_백업_${today()}.json`,data))toast("백업 파일을 내려받았어요")};
+  $("bIn").onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+    try{const j=JSON.parse(await f.text());if(j.app!=="tlog"||!Array.isArray(j.items))throw 0;
+      let n=0;const clean=o=>o&&typeof o==="object"&&typeof o.id==="string"&&/^[A-Za-z0-9_-]{1,60}$/.test(o.id);
+      for(const t of j.items){if(!clean(t))continue;const cur=items[t.id];if(!cur||(t.updated||0)>(cur.updated||0)){await put(Object.assign({},t));n++}}
+      for(const c of (j.cash||[])){if(!clean(c)||typeof c.at!=="number")continue;const cur=cash[c.id];if(!cur||(c.updated||0)>(cur.updated||0)){await putCash(Object.assign({},c));n++}}
+      closeSheet();toast(`백업에서 ${n}건을 불러왔어요`)}catch(err){toast("이 파일은 매매 기록장 백업이 아니에요")}
+    e.target.value=""};
+  $("oCur").value=opt.cur;$("oDec").value=String(opt.dec);
+  $("oCur").onchange=()=>{opt.cur=$("oCur").value;LS("tlog.opt",opt);recalc("opt");render()};
+  $("oDec").onchange=()=>{opt.dec=+$("oDec").value;LS("tlog.opt",opt);recalc("opt");render()};
+  $("wipe").onclick=async()=>{const b=$("wipe"),all=Object.values(items);if(!all.length){toast("지울 기록이 없어요");return}
+    if(!b.dataset.sure){b.dataset.sure="1";b.textContent=`${all.length}건을 모두 지우려면 한 번 더 누르세요`;return}
+    closeSheet();for(const t of all)await del(t.id);
+    toast(`${all.length}건을 지웠어요`,async()=>{for(const t of all)await put(t)})};
+}
+$("openSet").onclick=openSettings;
+setMode(["own","state"].includes(calc.mode)?calc.mode:"new");
+render();
+setTimeout(connect,0);
+}
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>
